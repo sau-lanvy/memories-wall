@@ -7,7 +7,7 @@ import { createAzureBlobImageUrlSigner } from "@/server/azure-blob-image-url-sig
 import { createAzureBlobImageStorage } from "@/server/azure-blob-image-storage";
 import { MemoryMedia, type MemoryImageStorage, type MemoryImageUrlSigner } from "@/server/memory-media";
 import { MemoryNotFoundError, MemoryPermissionError, MemoryValidationError } from "@/server/memory-repository-errors";
-import { WallArrangement } from "@/server/wall-arrangement";
+import { gridPosition, WallArrangement } from "@/server/wall-arrangement";
 import {
   activitySchema, commentSchema, coordinateSchema, createCommentSchema, createMemorySchema, createReactionSchema, createReportSchema,
   listMemoryFiltersSchema, memorySchema, placementUpdateSchema, reportSchema,
@@ -107,10 +107,7 @@ export class InMemoryMemoryStore implements MemoryStore {
 }
 
 export function defaultCoordinates(index: number): { freeform: Coordinate; snapped: Coordinate; rotation: number; sizePreset?: MemorySizePreset } {
-  const column = index % 4; const row = Math.floor(index / 4) % 4;
-  // Past 16 cards the grid starts again, nudged inward so a wrapped card peeks out instead of covering an earlier one.
-  const nudge = (Math.floor(index / 16) % 4) * 2;
-  return { freeform: { x: 7 + ((index * 19) % 77), y: 8 + ((index * 29) % 70) }, snapped: { x: 8 + column * 24 - nudge, y: 8 + row * 24 - nudge }, rotation: (index % 3 - 1) * 1.2, sizePreset: "default" as const };
+  return { freeform: { x: 7 + ((index * 19) % 77), y: 8 + ((index * 29) % 70) }, snapped: gridPosition(index, 8, 24), rotation: (index % 3 - 1) * 1.2, sizePreset: "default" as const };
 }
 
 export class MemoryRepository {

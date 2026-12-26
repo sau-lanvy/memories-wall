@@ -31,6 +31,12 @@ type UndoSnapshot = { revision: number; memories: Memory[] };
 
 function copy<T>(value: T): T { return structuredClone(value); }
 
+/** Four columns by four rows. A full grid starts again, nudged inward so a card does not cover an earlier one exactly. */
+export function gridPosition(index: number, top: number, step: number): Coordinate {
+  const nudge = (Math.floor(index / 16) % 4) * 2;
+  return { x: 8 + (index % 4) * step - nudge, y: top + (Math.floor(index / 4) % 4) * step - nudge };
+}
+
 export class WallArrangement {
   private readonly fallbackPresentations = new Map<string, WallPresentation>();
   private readonly undoSnapshots = new Map<string, UndoSnapshot>();
@@ -81,9 +87,7 @@ export class WallArrangement {
       const hasSlot = index < template.slots.length;
       const slot = template.slots[index % template.slots.length];
       const overflowIndex = Math.max(0, index - template.slots.length);
-      const coordinates = hasSlot
-        ? { x: slot.x, y: slot.y }
-        : { x: 8 + (overflowIndex % 4) * 22, y: 10 + Math.floor(overflowIndex / 4) * 22 };
+      const coordinates = hasSlot ? { x: slot.x, y: slot.y } : gridPosition(overflowIndex, 10, 22);
       const placement = memory.placements[wallId] ?? this.context.defaultCoordinates(index);
       return memorySchema.parse({
         ...memory,

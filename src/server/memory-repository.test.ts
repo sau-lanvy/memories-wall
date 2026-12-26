@@ -71,6 +71,18 @@ describe("MemoryRepository", () => {
     }
   });
 
+  it.each([0, 1, 8, 12, 30, 60])("applies every template to a wall of %i memories", async (count) => {
+    const repo = await repository();
+    for (let index = 0; index < count; index += 1) await memory(repo, `Memory ${index + 1}`);
+    for (const template of await repo.listWallTemplates()) {
+      const applied = await repo.applyWallTemplate({ templateId: template.id }, userA);
+      const positions = applied.memories.map((item) => item.placements.personal.snapped);
+      expect(positions).toHaveLength(count);
+      expect(Math.max(0, ...positions.map(({ y }) => y))).toBeLessThanOrEqual(80);
+      expect(new Set(positions.map(({ x, y }) => `${x}:${y}`)).size).toBe(count);
+    }
+  });
+
   it("lists by owner, category, and created date", async () => {
     const repo = await repository(); await memory(repo, "First");
     const other = await repo.createMemory({ title: "Other", reflection: "Not mine", category: "growth", visibility: "private", wallId: "personal" }, userB);
