@@ -9,6 +9,7 @@ const SAGE = categoryMeta.growth.color;
 const BLUE = categoryMeta.intention.color;
 const ROSE = categoryMeta.kindness.color;
 
+/** Paper colours for every puff and burst in this scene. */
 export const confetti = [CORAL, MUSTARD, SAGE, BLUE, ROSE];
 
 const WIDTHS: Record<MemorySizePreset, string> = {
@@ -36,6 +37,7 @@ function BalloonShape({ color }: { color: string }) {
   </>;
 }
 
+/** The balloon a card hangs from. Decorative: keyboard users get the same surprise from Play. */
 export function Fastener({ color }: { color: string }) {
   return <span {...tappable} data-color={color} className="balloon">
     <svg viewBox="0 0 48 80" width="48" height="80">
@@ -47,6 +49,7 @@ export function Fastener({ color }: { color: string }) {
 
 const FLAGS = 18;
 
+/** Clouds, bunting and the two set pieces. The set pieces are separate elements so a narrow wall can reorder them. */
 export function Backdrop() {
   return <>
     <div aria-hidden="true" className="party-sky">
