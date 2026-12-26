@@ -1,6 +1,6 @@
 /* Balloon Party: a peach sky the memories float in. */
 section.scene-balloon-sky, div.scene-balloon-sky { background: linear-gradient(180deg, #fdeedd 0%, #fdf2e2 55%, #fff9ee 100%); }
-section.scene-balloon-sky::before, section.scene-balloon-sky::after, div.scene-balloon-sky::before, div.scene-balloon-sky::after { content: none; }
+.scene-balloon-sky { --stack-gap: 86px; }
 .scene-balloon-sky :focus-visible { outline-color: #a04f37; }
 
 .party-sky { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
@@ -15,37 +15,10 @@ section.scene-balloon-sky::before, section.scene-balloon-sky::after, div.scene-b
 .balloon { position: absolute; z-index: 2; bottom: calc(100% - 8px); left: 50%; width: 48px; height: 80px; margin-left: -24px; cursor: pointer; transform-origin: 50% 100%; }
 .balloon svg { display: block; filter: drop-shadow(0 4px 4px rgba(120, 72, 40, .18)); }
 
-.set-piece { position: absolute; z-index: 2; bottom: 46px; cursor: pointer; transform-origin: 50% 100%; }
-/* Small enough to show in the strip under the second row. */
-.set-piece svg { display: block; width: auto; height: 126px; }
-.set-piece-bunch { left: 6px; }
-.set-piece-gifts { right: 6px; }
-/* A short window scrolls to the rest of the party instead of hiding it under the settings bar. */
-.wall-stage:has(> .scene-balloon-sky) { overflow-y: auto; }
+.set-piece-bunch { bottom: 46px; left: 6px; }
+.set-piece-gifts { right: 6px; bottom: 46px; }
 
-/* The still version of a surprise. */
-.balloon[data-surprised], .set-piece[data-surprised] { rotate: 12deg; }
-.balloon[data-surprised]::after, .set-piece[data-surprised]::after {
-  content: ""; position: absolute; top: -14px; left: -14px; width: 76px; height: 40px; pointer-events: none;
-  background: radial-gradient(circle at 12% 60%, #c16e54 0 3px, transparent 4px), radial-gradient(circle at 34% 18%, #d7b94b 0 3px, transparent 4px), radial-gradient(circle at 72% 22%, #6b855c 0 3px, transparent 4px), radial-gradient(circle at 92% 66%, #7188a4 0 3px, transparent 4px);
-}
-
-.confetti-layer { position: absolute; top: 0; left: 0; z-index: 46; width: 0; height: 0; pointer-events: none; }
-.confetti-piece { position: absolute; width: 7px; height: 11px; border-radius: 1px; pointer-events: none; }
-
-.scene-dock { position: absolute; z-index: 45; bottom: 52px; left: 50%; display: flex; width: max-content; max-width: 90%; align-items: center; gap: 8px; translate: -50% 0; }
-.scene-dock p, .scene-dock button { border: 1px solid #eed9c4; border-radius: 999px; background: #fffdf9; color: #3a352d; box-shadow: 0 6px 16px -8px rgba(120, 72, 40, .45); }
-.scene-dock p { padding: 8px 16px; font-size: 13px; }
-.scene-dock button { min-width: 88px; min-height: 44px; font-weight: 600; }
-
-.living-wall.scene-balloon-sky .wall-card { animation: none; padding: 1rem; }
 .living-wall.scene-balloon-sky .wall-card:not(:hover):not(.card-selected):not(.dragging):not(.card-featured):not(.card-spotlight) { box-shadow: 0 14px 26px -14px rgba(120, 72, 40, .5), 0 2px 5px rgba(120, 72, 40, .14); }
-.living-wall.scene-balloon-sky .wall-card h3 + p { -webkit-line-clamp: 2; }
-.living-wall.scene-balloon-sky .wall-card > div:last-child { margin-top: .75rem; padding-top: .5rem; }
-.living-wall.scene-balloon-sky .wall-card .memory-image-thumb { aspect-ratio: 16 / 9; }
-.scene-balloon-sky .pin-ripple { display: none; }
-.scene-balloon-sky .card-ribbon { animation: none; }
-.living-wall.scene-balloon-sky.scene-changing .wall-card { transition: none; }
 
 /* Movement. Twelve endless animations at most: four cards and their balloons, two set pieces, two clouds. */
 .living-wall.scene-balloon-sky.motion-lively .wall-card:where(:nth-of-type(-n + 8):nth-of-type(odd)) { animation: party-follow 4.6s ease-in-out -.8s infinite alternate; }
@@ -61,19 +34,12 @@ section.scene-balloon-sky::before, section.scene-balloon-sky::after, div.scene-b
 /* A new card that sits in a bobbing place starts bobbing once it has arrived. */
 .living-wall.scene-balloon-sky.motion-lively .wall-card.card-new:where(:nth-of-type(-n + 8):nth-of-type(odd)) { animation: party-rise .95s cubic-bezier(.2, .85, .3, 1.06) calc(var(--enter-delay, 0ms) * .6) backwards, party-follow 4.6s ease-in-out 1.6s infinite alternate; }
 .living-wall.scene-balloon-sky.motion-lively .wall-card.card-new:where(:nth-of-type(-n + 8):nth-of-type(odd)) .balloon { animation: party-lead .95s ease-out calc(var(--enter-delay, 0ms) * .6) backwards, party-bob 4.6s ease-in-out 1.6s infinite alternate; }
-.living-wall.scene-balloon-sky.motion-calm.arriving .wall-card,
-.living-wall.scene-balloon-sky.motion-calm .wall-card.card-new { animation: party-fade .4s ease backwards; }
-
-/* A held card keeps still so it can be aimed. */
-.living-wall.scene-balloon-sky .wall-card.dragging { animation: none; }
-.living-wall.scene-balloon-sky.motion-lively .wall-card.dragging .balloon { animation: none; }
 
 /* Ambient movement rests while a memory is selected. Arrivals always finish, or a card would freeze off the wall. */
 .living-wall.scene-balloon-sky.has-selection:not(.arriving) .wall-card:not(.card-new),
 .living-wall.scene-balloon-sky.has-selection:not(.arriving) .wall-card:not(.card-new) .balloon,
 .living-wall.scene-balloon-sky.has-selection .party-cloud,
-.living-wall.scene-balloon-sky.has-selection .set-piece svg,
-.living-wall.scene-balloon-sky.motion-paused * { animation-play-state: paused !important; }
+.living-wall.scene-balloon-sky.has-selection .set-piece svg { animation-play-state: paused !important; }
 /* A new card is usually the selected one: let it arrive (first animation), then rest (second). */
 .living-wall.scene-balloon-sky.has-selection .wall-card.card-new,
 .living-wall.scene-balloon-sky.has-selection .wall-card.card-new .balloon { animation-play-state: running, paused !important; }
@@ -84,22 +50,3 @@ section.scene-balloon-sky::before, section.scene-balloon-sky::after, div.scene-b
 @keyframes party-drift { from { translate: -18px 0; } to { translate: 22px 0; } }
 @keyframes party-rise { from { translate: 0 75vh; } to { translate: 0 0; } }
 @keyframes party-lead { from { translate: 0 -48px; scale: .9; } to { translate: 0 0; scale: 1; } }
-@keyframes party-fade { from { opacity: 0; } to { opacity: 1; } }
-
-@media (prefers-reduced-motion: reduce) {
-  .living-wall.scene-balloon-sky .wall-card, .living-wall.scene-balloon-sky .balloon, .living-wall.scene-balloon-sky .set-piece svg, .living-wall.scene-balloon-sky .party-cloud { animation: none !important; }
-  .living-wall.scene-balloon-sky.arriving .wall-card.wall-card { animation: party-fade .4s ease !important; }
-}
-
-/* Too narrow to place cards freely: stack them, with one set piece as a header and one as a footer. */
-@container wall (max-width: 600px) {
-  .living-wall.scene-balloon-sky { display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; column-gap: 16px; min-height: 0; overflow-y: auto; padding: 32px 8px 72px; }
-  .living-wall.scene-balloon-sky .wall-card { position: relative !important; top: auto !important; left: auto !important; width: min(100%, 280px) !important; margin: 86px 0 0; }
-  .living-wall.scene-balloon-sky .set-piece { position: relative; right: auto; bottom: auto; left: auto; display: flex; flex-basis: 100%; justify-content: center; }
-  .living-wall.scene-balloon-sky .set-piece svg { height: 120px; width: auto; }
-  .living-wall.scene-balloon-sky .set-piece-bunch { order: -2; }
-  .living-wall.scene-balloon-sky .set-piece-gifts { order: 1000; margin-top: 16px; }
-  .living-wall.scene-balloon-sky .scene-dock { position: relative; bottom: auto; left: auto; order: -1; flex-basis: 100%; justify-content: center; translate: none; }
-  .living-wall.scene-balloon-sky.motion-lively .wall-card.wall-card, .living-wall.scene-balloon-sky.motion-lively .wall-card.wall-card .balloon { animation: none; }
-  .living-wall.scene-balloon-sky.arriving .wall-card.wall-card { animation: party-fade .4s ease backwards; }
-}

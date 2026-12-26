@@ -25,6 +25,11 @@ export const WALL_TEMPLATES: WallTemplate[] = [
     // A second layer sits low and between columns, so the titles underneath stay readable.
     { x: 15, y: 72, rotation: -1, lane: "later" }, { x: 39, y: 74, rotation: 1, lane: "later" }, { x: 63, y: 72, rotation: -1.5, lane: "later" }, { x: 80, y: 74, rotation: 1.5, lane: "later" },
   ] },
+  { id: "rocket-night", name: "Rocket Night", description: "Star magnets hold every memory under a sleepy moon.", previewAsset: "/templates/template-4.png", backgroundPreset: "blueprint-paper", visualTreatment: { scene: "night-sky", motion: "still", intensity: 0.2 }, version: 1, published: true, mood: "playful", fastener: "star-magnet", arrival: "rocket", cardSize: "small", slots: [
+    { x: 3, y: 47, rotation: -1.5, lane: "now" }, { x: 4, y: 14, rotation: 1, lane: "now" }, { x: 28, y: 17, rotation: -1, lane: "now" }, { x: 52, y: 14, rotation: 1.5, lane: "now" },
+    { x: 76, y: 18, rotation: -1, lane: "next" }, { x: 27, y: 55, rotation: 1.5, lane: "next" }, { x: 52, y: 53, rotation: -1.5, lane: "next" }, { x: 77, y: 56, rotation: 1, lane: "next" },
+    { x: 15, y: 72, rotation: -1, lane: "later" }, { x: 39, y: 74, rotation: 1, lane: "later" }, { x: 63, y: 72, rotation: -1.5, lane: "later" }, { x: 80, y: 74, rotation: 1.5, lane: "later" },
+  ] },
 ];
 
 type ArrangementContext = {
