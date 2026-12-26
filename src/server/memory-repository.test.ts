@@ -132,6 +132,19 @@ describe("MemoryRepository", () => {
     }
   });
 
+  it("applies Balloon Party with small cards, and undo restores their sizes", async () => {
+    const repo = await repository();
+    const first = await memory(repo, "First");
+    await repo.updateCardPlacement({ memoryId: first.id, sizePreset: "large" }, userA);
+    const second = await memory(repo, "Second");
+    const applied = await repo.applyWallTemplate({ templateId: "balloon-party" }, userA);
+    expect(applied.memories.map((item) => item.placements.personal.snapped)).toEqual([{ x: 3, y: 18 }, { x: 27, y: 14 }]);
+    expect(applied.memories.map((item) => item.placements.personal.sizePreset)).toEqual(["small", "small"]);
+    expect(applied.memories.map((item) => item.id)).toContain(second.id);
+    await repo.undoTemplateApplication("personal", userA, applied.revision);
+    expect((await repo.getMemory(first.id, userA)).placements.personal.sizePreset).toBe("large");
+  });
+
   it("lists by owner, category, and created date", async () => {
     const repo = await repository(); await memory(repo, "First");
     const other = await repo.createMemory({ title: "Other", reflection: "Not mine", category: "growth", visibility: "private", wallId: "personal" }, userB);

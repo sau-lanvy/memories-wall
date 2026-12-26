@@ -18,6 +18,13 @@ export const WALL_TEMPLATES: WallTemplate[] = [
   { id: "three-lanes", name: "Three Lanes", description: "A simple Now, Next, and Later rhythm.", previewAsset: "/templates/template-3.png", backgroundPreset: "clay-paper", visualTreatment: { scene: "soft-constellation", motion: "float", intensity: 0.25 }, version: 1, published: true, slots: ["now", "next", "later"].map((lane, index) => ({ x: 16 + index * 34, y: 18, lane: lane as "now" | "next" | "later" })) },
   { id: "quiet-corners", name: "Quiet Corners", description: "Room to let each reflection breathe.", previewAsset: "/templates/template-4.png", backgroundPreset: "blueprint-paper", visualTreatment: { scene: "botanical-light", motion: "breathe", intensity: 0.15 }, version: 1, published: true, slots: [{ x: 12, y: 14, lane: "now" }, { x: 62, y: 16, lane: "next" }, { x: 24, y: 62, lane: "next" }, { x: 74, y: 64, lane: "later" }] },
   { id: "archive-shelf", name: "Archive Shelf", description: "A dependable row-by-row archive composition.", previewAsset: "/templates/template-5.png", backgroundPreset: "linen", visualTreatment: { scene: "blueprint-glow", motion: "still", intensity: 0 }, version: 1, published: true, slots: Array.from({ length: 8 }, (_, index) => ({ x: 8 + (index % 4) * 28, y: 15 + Math.floor(index / 4) * 52, lane: (index < 4 ? "now" : "later") as "now" | "later" })) },
+  // The scene draws its own sky, so the stored background preset is an existing one that older releases accept.
+  { id: "balloon-party", name: "Balloon Party", description: "Every memory floats on its own balloon.", previewAsset: "/templates/template-1.png", backgroundPreset: "clay-paper", visualTreatment: { scene: "balloon-sky", motion: "float", intensity: 0.3 }, version: 1, published: true, mood: "playful", fastener: "balloon", arrival: "float-up", cardSize: "small", slots: [
+    { x: 3, y: 18, rotation: -2, lane: "now" }, { x: 27, y: 14, rotation: 1.5, lane: "now" }, { x: 51, y: 19, rotation: -1, lane: "now" }, { x: 76, y: 15, rotation: 2, lane: "now" },
+    { x: 3, y: 55, rotation: 1.5, lane: "next" }, { x: 27, y: 52, rotation: -1.5, lane: "next" }, { x: 51, y: 56, rotation: 2, lane: "next" }, { x: 76, y: 53, rotation: -2, lane: "next" },
+    // A second layer sits low and between columns, so the titles underneath stay readable.
+    { x: 15, y: 72, rotation: -1, lane: "later" }, { x: 39, y: 74, rotation: 1, lane: "later" }, { x: 63, y: 72, rotation: -1.5, lane: "later" }, { x: 80, y: 74, rotation: 1.5, lane: "later" },
+  ] },
 ];
 
 type ArrangementContext = {
@@ -92,12 +99,14 @@ export class WallArrangement {
       const overflowIndex = Math.max(0, index - template.slots.length);
       const coordinates = hasSlot ? { x: slot.x, y: slot.y } : gridPosition(overflowIndex, 10, 22);
       const placement = memory.placements[wallId] ?? this.context.defaultCoordinates(index);
+      const sizePreset = template.cardSize ?? placement.sizePreset;
       return memorySchema.parse({
         ...memory,
         placements: {
           ...memory.placements,
           [wallId]: {
             ...placement,
+            ...(sizePreset ? { sizePreset } : {}),
             freeform: coordinates,
             snapped: coordinates,
             rotation: hasSlot ? slot.rotation ?? placement.rotation : 0,

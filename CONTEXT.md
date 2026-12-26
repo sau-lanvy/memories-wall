@@ -66,6 +66,18 @@ _Avoid_: Wall content, display settings
 A user-toggled, purely additive visual flourish drawn over a Wall's current Template Visual Treatment without altering it. Chosen from a fixed, published catalog, several may be active at once (bounded), and each is a simple on/off with no preview, undo, or intensity control. Selected Decoration Layers persist across Template Applications.
 _Avoid_: Effect, effect preset, decoration
 
+**Set Piece**:
+A large illustrated object in a Wall Template's scene, such as a balloon bunch. It holds no memory content; tapping it may play a small surprise that saves nothing.
+_Avoid_: Sticker, decoration
+
+**Fastener**:
+How a Wall Template visually attaches a card to the wall, such as a pin or a balloon string.
+_Avoid_: Pin style, attachment
+
+**Arrival**:
+The one-time animation when a Wall Template is applied or a new memory joins it. It extends the Scene Change.
+_Avoid_: Entrance effect, page transition
+
 ## Identity and access
 
 **User**:

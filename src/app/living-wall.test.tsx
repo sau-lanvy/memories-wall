@@ -8,9 +8,9 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 describe("useSceneChange", () => {
   it("moves the cards at once, swaps the background late, then settles", () => {
     const { result, rerender } = renderHook(({ revision, preset }) => useSceneChange(revision, preset, true), { initialProps: { revision: 0, preset: "linen" } });
-    expect(result.current).toEqual({ changing: false, preset: "linen" });
+    expect(result.current).toEqual({ changing: false, arriving: false, preset: "linen" });
     rerender({ revision: 1, preset: "sage-paper" });
-    expect(result.current).toEqual({ changing: true, preset: "linen" });
+    expect(result.current).toEqual({ changing: true, arriving: true, preset: "linen" });
     act(() => { vi.advanceTimersByTime(400); });
     expect(result.current.preset).toBe("sage-paper");
     expect(result.current.changing).toBe(true);
@@ -21,7 +21,7 @@ describe("useSceneChange", () => {
   it("changes instantly in Calm motion", () => {
     const { result, rerender } = renderHook(({ revision, preset }) => useSceneChange(revision, preset, false), { initialProps: { revision: 0, preset: "linen" } });
     rerender({ revision: 1, preset: "sage-paper" });
-    expect(result.current).toEqual({ changing: false, preset: "sage-paper" });
+    expect(result.current).toEqual({ changing: false, arriving: true, preset: "sage-paper" });
   });
 });
 
