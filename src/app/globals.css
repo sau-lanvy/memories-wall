@@ -180,7 +180,7 @@ input, textarea, select { color: #3a352d; }
 @keyframes wall-breathe { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
 /* Hover: lift, straighten and tilt toward the pointer; the glare and shadow follow the tilt. */
 .note-card:hover, .note-card.card-selected {
-  transform: perspective(900px) translate(var(--nx, 0px), var(--ny, 0px)) translateY(-3px) scale(1.04) rotateX(calc(var(--tilt-x, 0) * 1deg)) rotateY(calc(var(--tilt-y, 0) * 1deg)) !important;
+  transform: perspective(900px) translate(var(--nx, 0px), var(--ny, 0px)) translateY(-3px) scale(1.04) rotateX(calc(var(--tilt-x, 0) * 1deg)) rotateY(calc(var(--tilt-y, 0) * 1deg)) rotate(var(--drag-tilt, 0deg)) !important;
   box-shadow: calc(var(--tilt-y, 0) * -3px) calc(45px + var(--tilt-x, 0) * 2px) 90px -15px rgba(0,0,0,.6), 0 25px 40px -10px rgba(0,0,0,.45), 25px 45px 70px rgba(0,0,0,.35);
 }
 .note-card::before, .note-card::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; }
@@ -261,6 +261,14 @@ input, textarea, select { color: #3a352d; }
   transform: perspective(900px) translateY(-8px) scale(1.07) !important; z-index: 38 !important;
   box-shadow: 0 34px 60px -14px rgba(0, 0, 0, .5), 0 0 46px 12px rgba(255, 220, 150, .55);
 }
+
+/* Picking up a card pops its fastener off; letting go snaps it back. */
+.motion-lively .note-card .note-pin, .motion-lively .note-card .balloon { transition: translate .18s ease, scale .18s ease; }
+.motion-lively .note-card.dragging .note-pin { translate: 0 -14px; scale: 1.3; }
+.motion-lively .note-card.dragging .balloon { translate: 0 -12px; }
+
+/* The wall's own width decides when a scene has to stack its cards. */
+.wall-stage { container: wall / inline-size; }
 
 /* A new memory lands with a ripple from its pin. */
 .pin-ripple { position: absolute; top: 12px; left: 50%; width: 16px; height: 16px; margin-left: -8px; border: 2px solid rgba(193, 110, 84, .85); border-radius: 50%; opacity: 0; pointer-events: none; animation: pin-ripple 1.2s ease-out .65s both; }

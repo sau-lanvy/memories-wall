@@ -149,7 +149,7 @@ export function useSceneChange(revision: number, preset: string, lively: boolean
     return () => window.clearTimeout(timer);
   }, [preset, shownPreset, lively]);
   const animated = lively && !prefersReducedMotion();
-  return { changing: animated && settledRevision !== revision, preset: animated ? shownPreset : preset };
+  return { changing: animated && settledRevision !== revision, arriving: settledRevision !== revision, preset: animated ? shownPreset : preset };
 }
 
 /** After a quiet spell the wall lifts one memory at a time into the light; any input puts everything back. */

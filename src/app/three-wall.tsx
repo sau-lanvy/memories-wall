@@ -8,6 +8,8 @@ import type { Group, Mesh } from "three";
 
 type Scene = TemplateVisualTreatment["scene"];
 const SCENE_FIELD: Record<Scene, { count: number; color: string; size: number; opacity: number }> = {
+  // Balloon Party draws its own scene in SVG.
+  "balloon-sky": { count: 0, color: "#fdeedd", size: 0, opacity: 0 },
   "paper-drift": { count: 38, color: "#b49a78", size: 0.045, opacity: 0.5 },
   "warm-cabinet": { count: 30, color: "#ffb45e", size: 0.055, opacity: 0.75 },
   "soft-constellation": { count: 54, color: "#ffffff", size: 0.04, opacity: 0.85 },
@@ -25,6 +27,7 @@ const sceneColors: Record<TemplateVisualTreatment["scene"], string> = {
   "soft-constellation": "#b8c7d5",
   "botanical-light": "#b9cbb1",
   "blueprint-glow": "#9fb8c8",
+  "balloon-sky": "#fdeedd",
 };
 
 /** One ambient particle field per template scene, with a gentle pointer parallax. */
@@ -160,13 +163,15 @@ export function ThreeWall({ memories, template, decorationLayers = [], lively = 
     return () => { if (typeof query.removeEventListener === "function") query.removeEventListener("change", update); };
   }, []);
   const treatment = template?.visualTreatment ?? DEFAULT_TREATMENT;
+  // Playful scenes are SVG; WebGL only draws the decoration layers over them.
+  const playful = template?.mood === "playful";
   return <div ref={setEventSource} aria-hidden="true" className={`pointer-events-none absolute inset-0 hidden overflow-hidden rounded-lg opacity-90 md:block ${paused ? "motion-paused" : ""}`}>
     <DomDecorationLayers layers={decorationLayers} reducedMotion={reducedMotion} />
-    {canRender && eventSource && <Canvas eventSource={eventSource} frameloop={paused ? "demand" : "always"} orthographic camera={{ position: [0, 0, 8], zoom: 55 }} fallback={null} dpr={[1, 1.5]}>
-      <mesh position={[0, 0, -0.2]}><planeGeometry args={[20, 14]} /><meshBasicMaterial color={sceneColors[treatment.scene]} transparent opacity={0.22} /></mesh>
+    {canRender && eventSource && (!playful || decorationLayers.length > 0) && <Canvas eventSource={eventSource} frameloop={paused ? "demand" : "always"} orthographic camera={{ position: [0, 0, 8], zoom: 55 }} fallback={null} dpr={[1, 1.5]}>
+      {!playful && <mesh position={[0, 0, -0.2]}><planeGeometry args={[20, 14]} /><meshBasicMaterial color={sceneColors[treatment.scene]} transparent opacity={0.22} /></mesh>}
       <SceneField key={treatment.scene} scene={treatment.scene} intensity={treatment.intensity} animate={lively && !reducedMotion} />
       <ambientLight intensity={1.4} /><directionalLight position={[2, 3, 5]} intensity={1.2} />
-      {cards.map((memory, index) => <CardMesh key={memory.id} memory={memory} index={index} treatment={treatment} reducedMotion={reducedMotion} />)}
+      {!playful && cards.map((memory, index) => <CardMesh key={memory.id} memory={memory} index={index} treatment={treatment} reducedMotion={reducedMotion} />)}
       {decorationLayers.map((layer, index) => <DecorationLayerMesh key={layer} layer={layer} index={index} reducedMotion={reducedMotion} />)}
     </Canvas>}
   </div>;

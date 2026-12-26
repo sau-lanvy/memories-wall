@@ -347,6 +347,8 @@ export function useWallInteraction({ initialData }: { initialData: WallData }) {
   }
   function onPointerDown(event: ReactPointerEvent<HTMLElement>, memory: Memory) {
     if (event.button !== 0 || memory.authorId !== ownerId || (typeof window.matchMedia === "function" && window.matchMedia("(max-width: 760px)").matches)) return;
+    // Stacked cards have no free position to drag to.
+    if (window.getComputedStyle(event.currentTarget).position === "relative") return;
     const canvas = canvasRef.current; if (!canvas) return;
     const rect = canvas.getBoundingClientRect(); const current = activeCoordinates(memory, data.snapToGrid);
     const x = ((event.clientX - rect.left) / rect.width) * 100; const y = ((event.clientY - rect.top) / rect.height) * 100;
