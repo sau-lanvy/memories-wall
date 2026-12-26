@@ -1,5 +1,6 @@
 import {
   decorationLayersSchema,
+  latestTemplates,
   memorySchema,
   type Coordinate,
   type DecorationLayer,
@@ -10,6 +11,7 @@ import {
 } from "@/domain/memory";
 import { MemoryNotFoundError, MemoryValidationError } from "@/server/memory-repository-errors";
 
+/** Append a higher version to change a published template. Editing or removing an entry changes walls that applied it. */
 export const WALL_TEMPLATES: WallTemplate[] = [
   { id: "desk-grid", name: "Desk Grid", description: "A measured arrangement for a clear working wall.", previewAsset: "/templates/template-1.png", backgroundPreset: "linen", visualTreatment: { scene: "warm-cabinet", motion: "breathe", intensity: 0.2 }, version: 1, published: true, slots: Array.from({ length: 6 }, (_, index) => ({ x: 10 + (index % 3) * 34, y: 12 + Math.floor(index / 3) * 42, rotation: (index % 2 ? 1 : -1) * 1.2, lane: (index < 3 ? "now" : "next") as "now" | "next" })) },
   { id: "scattered-notes", name: "Scattered Notes", description: "A relaxed, overlapping composition for reflective browsing.", previewAsset: "/templates/template-2.png", backgroundPreset: "sage-paper", visualTreatment: { scene: "paper-drift", motion: "drift", intensity: 0.35 }, version: 1, published: true, slots: Array.from({ length: 5 }, (_, index) => ({ x: 12 + (index * 21) % 70, y: 12 + (index * 31) % 68, rotation: (index % 3 - 1) * 2, lane: (index < 2 ? "now" : index < 4 ? "next" : "later") as "now" | "next" | "later" })) },
@@ -74,7 +76,7 @@ export class WallArrangement {
 
   async apply(input: { wallId?: string; templateId: string; memoryIds?: string[]; expectedRevision?: number }, userId: string) {
     const wallId = input.wallId ?? "personal";
-    const template = WALL_TEMPLATES.find((item) => item.id === input.templateId);
+    const template = latestTemplates(WALL_TEMPLATES).find((item) => item.id === input.templateId);
     if (!template) throw new MemoryNotFoundError("Wall template not found");
     const previous = await this.getPresentation(wallId, userId);
     const key = `${userId}:${wallId}`;

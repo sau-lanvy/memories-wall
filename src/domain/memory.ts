@@ -107,6 +107,15 @@ export type TemplateVisualTreatment = z.infer<typeof templateVisualTreatmentSche
 export const wallTemplateSchema = z.object({ id: z.string().min(1), name: z.string().trim().min(1).max(120), description: z.string().trim().min(1).max(500), previewAsset: z.string().min(1), version: z.number().int().positive(), published: z.literal(true), backgroundPreset: z.enum(["neutral-texture", "linen", "sage-paper", "clay-paper", "blueprint-paper"]).default("neutral-texture"), visualTreatment: templateVisualTreatmentSchema, slots: z.array(templateSlotSchema).min(1) }).strict();
 export type WallTemplate = z.infer<typeof wallTemplateSchema>;
 
+/** The newest version of each template. Earlier versions stay published for the walls that applied them. */
+export function latestTemplates(templates: WallTemplate[]): WallTemplate[] {
+  const latest = new Map<string, WallTemplate>();
+  for (const template of templates) {
+    if (template.version > (latest.get(template.id)?.version ?? 0)) latest.set(template.id, template);
+  }
+  return [...latest.values()];
+}
+
 export const WALL_BACKGROUND_PRESETS = ["neutral-texture", "linen", "sage-paper", "clay-paper", "blueprint-paper"] as const;
 export const wallBackgroundPresetSchema = z.enum(WALL_BACKGROUND_PRESETS);
 export type WallBackgroundPreset = z.infer<typeof wallBackgroundPresetSchema>;

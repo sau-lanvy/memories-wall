@@ -1,8 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { WallData } from "@/server/actions";
 import { WallApp } from "@/app/wall-app";
-import { updatePlacementAction } from "@/server/actions";
+import { listWallTemplatesAction, updatePlacementAction } from "@/server/actions";
 
 vi.mock("@/server/actions", () => ({
   createMemoryAction: vi.fn(), updateMemoryAction: vi.fn(), deleteMemoryAction: vi.fn(), updatePlacementAction: vi.fn(() => Promise.resolve({ ok: true, data: base })),
@@ -109,6 +109,16 @@ describe("wall public behavior", () => { beforeEach(() => window.localStorage.cl
     expect(screen.getByRole("dialog", { name: "Desk Grid" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Apply composition" }));
     expect(screen.getByRole("status")).toHaveTextContent("Desk Grid applied.");
+  });
+  it("offers each composition once, at its latest version", async () => {
+    const user = (await import("@testing-library/user-event")).default.setup();
+    const template = { id: "desk-grid", name: "Desk Grid", description: "A clear wall.", previewAsset: "/templates/template-1.png", backgroundPreset: "linen" as const, visualTreatment: { scene: "warm-cabinet" as const, motion: "breathe" as const, intensity: 0.2 }, version: 1, published: true as const, slots: [{ x: 10, y: 10, lane: "now" as const }] };
+    vi.mocked(listWallTemplatesAction).mockResolvedValueOnce({ ok: true, data: [{ ...template, name: "Old Desk Grid" }, { ...template, version: 2 }] });
+    render(<WallApp initialData={base} />);
+    await user.click(screen.getByRole("button", { name: "Open wall settings" }));
+    const picker = screen.getByRole("combobox", { name: "Wall template" });
+    expect(await within(picker).findByRole("option", { name: "Desk Grid" })).toBeInTheDocument();
+    expect(within(picker).queryByRole("option", { name: "Old Desk Grid" })).not.toBeInTheDocument();
   });
   it("keeps a queued pointer move safe when the drag ends in the same event batch", async () => {
     const { container } = render(<WallApp initialData={base} />);

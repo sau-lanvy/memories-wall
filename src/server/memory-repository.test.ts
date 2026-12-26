@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { memorySchema, wallPresentationSchema } from "@/domain/memory";
 import { InMemoryMemoryStore, MemoryPermissionError, MemoryRepository, MemoryValidationError, type MemoryImageStorage, type MemoryImageUrlSigner } from "@/server/memory-repository";
+import { WALL_TEMPLATES } from "@/server/wall-arrangement";
 
 const userA = "alice";
 const userB = "bob";
@@ -115,6 +116,20 @@ describe("MemoryRepository", () => {
     }));
     await repo.undoTemplateApplication("personal", userA, 1);
     expect((await repo.getMemory(item.id, userA)).placements).toEqual(item.placements);
+  });
+
+  it("applies the latest version of a template while keeping earlier ones listed", async () => {
+    const repo = await repository();
+    const published = WALL_TEMPLATES.find((template) => template.id === "desk-grid")!;
+    WALL_TEMPLATES.push({ ...published, version: 2 });
+    try {
+      const applied = await repo.applyWallTemplate({ templateId: "desk-grid" }, userA);
+      expect(applied.template.version).toBe(2);
+      const versions = (await repo.listWallTemplates()).filter((template) => template.id === "desk-grid").map((template) => template.version);
+      expect(versions).toEqual([1, 2]);
+    } finally {
+      WALL_TEMPLATES.pop();
+    }
   });
 
   it("lists by owner, category, and created date", async () => {
