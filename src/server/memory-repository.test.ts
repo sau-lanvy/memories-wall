@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { memorySchema, wallPresentationSchema } from "@/domain/memory";
 import { InMemoryMemoryStore, MemoryPermissionError, MemoryRepository, MemoryValidationError, type MemoryImageStorage, type MemoryImageUrlSigner } from "@/server/memory-repository";
+import { WALL_TEMPLATES } from "@/server/wall-arrangement";
 
 const userA = "alice";
 const userB = "bob";
@@ -68,6 +69,66 @@ describe("MemoryRepository", () => {
     for (let index = 0; index < 80; index += 1) {
       const { x, y } = (await memory(repo, `Memory ${index + 1}`)).placements.personal.snapped;
       expect(Math.max(x, y)).toBeLessThanOrEqual(80);
+    }
+  });
+
+  it.each([0, 1, 8, 12, 30, 60])("applies every template to a wall of %i memories", async (count) => {
+    const repo = await repository();
+    for (let index = 0; index < count; index += 1) await memory(repo, `Memory ${index + 1}`);
+    for (const template of await repo.listWallTemplates()) {
+      const applied = await repo.applyWallTemplate({ templateId: template.id }, userA);
+      const positions = applied.memories.map((item) => item.placements.personal.snapped);
+      expect(positions).toHaveLength(count);
+      expect(Math.max(0, ...positions.map(({ y }) => y))).toBeLessThanOrEqual(80);
+      expect(new Set(positions.map(({ x, y }) => `${x}:${y}`)).size).toBe(count);
+    }
+  });
+
+  it("undoes only the arrangement, keeping edits made since applying", async () => {
+    const repo = await repository();
+    const item = await repo.createMemory({ title: "Before", reflection: "Old words", category: "growth", visibility: "public-discovery", wallId: "personal" }, userA);
+    const applied = await repo.applyWallTemplate({ templateId: "desk-grid" }, userA);
+    await repo.updateMemory(item.id, { title: "After", visibility: "private" }, userA);
+    const undone = await repo.undoTemplateApplication("personal", userA, applied.revision);
+    expect(undone.memories[0]).toMatchObject({ title: "After", visibility: "private", placements: item.placements });
+    expect(await repo.getMemory(item.id, userA)).toMatchObject({ title: "After", visibility: "private", placements: item.placements });
+  });
+
+  it("keeps the undo snapshot small enough to store when reflections are long", async () => {
+    const store = new InMemoryMemoryStore();
+    const repo = new MemoryRepository(store);
+    for (let index = 0; index < 60; index += 1) {
+      await repo.createMemory({ title: "Long", reflection: "x".repeat(5000), category: "growth", visibility: "private", wallId: "personal" }, userA);
+    }
+    await repo.applyWallTemplate({ templateId: "desk-grid" }, userA);
+    // One Azure Table string property holds about 32,000 characters.
+    expect(JSON.stringify(await store.getWallPresentation(userA, "personal")).length).toBeLessThan(32_000);
+  });
+
+  it("can undo from a snapshot saved with whole memories", async () => {
+    const store = new InMemoryMemoryStore();
+    const repo = new MemoryRepository(store);
+    const item = await memory(repo, "Old snapshot");
+    await repo.applyWallTemplate({ templateId: "desk-grid" }, userA);
+    await store.setWallPresentation(wallPresentationSchema.parse({
+      wallId: "personal", userId: userA, revision: 1, backgroundPreset: "linen",
+      undo: { memories: [item], backgroundPreset: "neutral-texture" },
+    }));
+    await repo.undoTemplateApplication("personal", userA, 1);
+    expect((await repo.getMemory(item.id, userA)).placements).toEqual(item.placements);
+  });
+
+  it("applies the latest version of a template while keeping earlier ones listed", async () => {
+    const repo = await repository();
+    const published = WALL_TEMPLATES.find((template) => template.id === "desk-grid")!;
+    WALL_TEMPLATES.push({ ...published, version: 2 });
+    try {
+      const applied = await repo.applyWallTemplate({ templateId: "desk-grid" }, userA);
+      expect(applied.template.version).toBe(2);
+      const versions = (await repo.listWallTemplates()).filter((template) => template.id === "desk-grid").map((template) => template.version);
+      expect(versions).toEqual([1, 2]);
+    } finally {
+      WALL_TEMPLATES.pop();
     }
   });
 
