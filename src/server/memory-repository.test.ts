@@ -47,6 +47,30 @@ describe("MemoryRepository", () => {
     expect(result.createdAt).toBe(result.updatedAt);
   });
 
+  it("places a new user's first memory independently of other users' memories", async () => {
+    const repo = await repository();
+    for (let index = 0; index < 16; index += 1) await memory(repo, `Memory ${index + 1}`);
+    const first = await repo.createMemory({ title: "First", reflection: "My first one", category: "growth", visibility: "private", wallId: "personal" }, userB);
+    expect(first.placements.personal.snapped).toEqual({ x: 8, y: 8 });
+  });
+
+  it("saves a 17th memory on a wall without covering the first one exactly", async () => {
+    const repo = await repository();
+    const first = await memory(repo, "Memory 1");
+    for (let index = 1; index < 16; index += 1) await memory(repo, `Memory ${index + 1}`);
+    const seventeenth = await memory(repo, "Memory 17");
+    expect(await repo.listMemoriesForUser(userA)).toHaveLength(17);
+    expect(seventeenth.placements.personal.snapped).not.toEqual(first.placements.personal.snapped);
+  });
+
+  it("keeps new cards within the original grid on a very full wall", async () => {
+    const repo = await repository();
+    for (let index = 0; index < 80; index += 1) {
+      const { x, y } = (await memory(repo, `Memory ${index + 1}`)).placements.personal.snapped;
+      expect(Math.max(x, y)).toBeLessThanOrEqual(80);
+    }
+  });
+
   it("lists by owner, category, and created date", async () => {
     const repo = await repository(); await memory(repo, "First");
     const other = await repo.createMemory({ title: "Other", reflection: "Not mine", category: "growth", visibility: "private", wallId: "personal" }, userB);
