@@ -16,21 +16,26 @@ vi.mock("@/server/actions", async () => {
   };
 });
 
-const balloonParty = WALL_TEMPLATES.find((template) => template.id === "balloon-party")!;
-const wall: WallData = { userId: "demo-user", snapToGrid: false, templateId: balloonParty.id, templateVersion: balloonParty.version, memories: [{ id: "one", authorId: "demo-user", title: "A good beginning", reflection: "I noticed it.", category: "gratitude", visibility: "private", communityIds: [], createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z", placements: { personal: { freeform: { x: 3, y: 18 }, snapped: { x: 3, y: 18 }, sizePreset: "small" } } }] };
+const wall: WallData = { userId: "demo-user", snapToGrid: false, memories: [{ id: "one", authorId: "demo-user", title: "A good beginning", reflection: "I noticed it.", category: "gratitude", visibility: "private", communityIds: [], createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z", placements: { personal: { freeform: { x: 3, y: 18 }, snapped: { x: 3, y: 18 }, sizePreset: "small" } } }] };
 
 const animate = vi.fn(() => ({ onfinish: null }));
 
-async function renderParty() {
-  const view = render(<WallApp initialData={wall} />);
+async function renderScene(templateId: string) {
+  const template = WALL_TEMPLATES.find((item) => item.id === templateId)!;
+  const view = render(<WallApp initialData={{ ...wall, templateId, templateVersion: template.version }} />);
   await screen.findByRole("button", { name: "Play" });
+  return view;
+}
+
+async function renderParty() {
+  const view = await renderScene("balloon-party");
   return { ...view, balloon: view.container.querySelector<HTMLElement>(".note-card .balloon")! };
 }
 
-describe("Balloon Party", () => {
-  beforeEach(() => { window.localStorage.clear(); animate.mockClear(); HTMLElement.prototype.animate = animate as unknown as HTMLElement["animate"]; });
-  afterEach(() => { delete (HTMLElement.prototype as Partial<HTMLElement>).animate; });
+beforeEach(() => { window.localStorage.clear(); animate.mockClear(); HTMLElement.prototype.animate = animate as unknown as HTMLElement["animate"]; });
+afterEach(() => { delete (HTMLElement.prototype as Partial<HTMLElement>).animate; });
 
+describe("Balloon Party", () => {
   it("hangs each card from a balloon that screen readers skip", async () => {
     const { container, balloon } = await renderParty();
     expect(balloon).toHaveAttribute("aria-hidden", "true");
@@ -57,6 +62,42 @@ describe("Balloon Party", () => {
     const { balloon } = await renderParty();
     await userEvent.click(balloon);
     expect(screen.getByRole("button", { name: "A good beginning, Gratitude memory" })).toHaveAttribute("aria-pressed", "false");
+  });
+});
+
+describe("Rocket Night", () => {
+  const renderNight = async () => {
+    const view = await renderScene("rocket-night");
+    return { ...view, moon: view.container.querySelector<HTMLElement>(".night-moon")! };
+  };
+
+  it("holds each card with a star magnet instead of a pin", async () => {
+    const { container } = await renderNight();
+    expect(container.querySelector(".note-card .star-magnet")).toHaveAttribute("aria-hidden", "true");
+    expect(container.querySelector(".note-pin")).toBeNull();
+  });
+
+  it("wakes the moon and sends a shooting star from Play without saving anything", async () => {
+    const { container, moon } = await renderNight();
+    await userEvent.click(screen.getByRole("button", { name: "Play" }));
+    expect(moon).toHaveAttribute("data-awake");
+    expect(container.querySelector(".shooting-star")).not.toBeNull();
+    expect(updatePlacementAction).not.toHaveBeenCalled();
+  });
+
+  it("sends a shooting star when the sky is tapped", async () => {
+    const { container } = await renderNight();
+    await userEvent.click(container.querySelector(".night-sky")!);
+    expect(container.querySelector(".shooting-star")).not.toBeNull();
+  });
+
+  it("shows the surprises as still changes in Calm motion", async () => {
+    window.localStorage.setItem("memories-wall:motion", "calm");
+    const { container, moon } = await renderNight();
+    await userEvent.click(screen.getByRole("button", { name: "Play" }));
+    expect(moon).toHaveAttribute("data-awake");
+    expect(container.querySelector(".shooting-star")).toHaveClass("is-still");
+    expect(animate).not.toHaveBeenCalled();
   });
 });
 

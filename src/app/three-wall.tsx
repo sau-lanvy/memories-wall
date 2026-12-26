@@ -8,8 +8,9 @@ import type { Group, Mesh } from "three";
 
 type Scene = TemplateVisualTreatment["scene"];
 const SCENE_FIELD: Record<Scene, { count: number; color: string; size: number; opacity: number }> = {
-  // Balloon Party draws its own scene in SVG.
+  // Balloon Party and Rocket Night draw their own scenes in SVG and CSS.
   "balloon-sky": { count: 0, color: "#fdeedd", size: 0, opacity: 0 },
+  "night-sky": { count: 0, color: "#1f2a52", size: 0, opacity: 0 },
   "paper-drift": { count: 38, color: "#b49a78", size: 0.045, opacity: 0.5 },
   "warm-cabinet": { count: 30, color: "#ffb45e", size: 0.055, opacity: 0.75 },
   "soft-constellation": { count: 54, color: "#ffffff", size: 0.04, opacity: 0.85 },
@@ -28,6 +29,7 @@ const sceneColors: Record<TemplateVisualTreatment["scene"], string> = {
   "botanical-light": "#b9cbb1",
   "blueprint-glow": "#9fb8c8",
   "balloon-sky": "#fdeedd",
+  "night-sky": "#1f2a52",
 };
 
 /** One ambient particle field per template scene, with a gentle pointer parallax. */

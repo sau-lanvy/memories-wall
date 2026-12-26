@@ -1,5 +1,6 @@
 import { useEffect, useState, type ComponentType, type CSSProperties } from "react";
 import type { Coordinate, MemorySizePreset, TemplateVisualTreatment } from "@/domain/memory";
+import "@/app/scenes/scene.css";
 
 /** What a composition's scene supplies. Its arrival and movement live in the module's stylesheet. */
 export type SceneModule = {
@@ -8,12 +9,16 @@ export type SceneModule = {
   /** What holds a card up, in place of the pin. */
   Fastener: ComponentType<{ color: string }>;
   cardStyle(coordinates: Coordinate, size: MemorySizePreset | undefined): CSSProperties;
-  confetti: string[];
+  /** Every surprise at once, for the Play button. */
+  play(wall: Element | null): void;
+  /** Colours of the burst that ends a float-up arrival. */
+  confetti?: string[];
 };
 
 type Scene = TemplateVisualTreatment["scene"];
 const SCENES: Partial<Record<Scene, () => Promise<SceneModule>>> = {
   "balloon-sky": () => import("@/app/scenes/balloon-party"),
+  "night-sky": () => import("@/app/scenes/rocket-night"),
 };
 
 /** Loads a scene only when a wall or preview uses it. Null for walls without one. */

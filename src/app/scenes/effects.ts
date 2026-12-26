@@ -3,7 +3,7 @@ import { prefersReducedMotion } from "@/app/wall-motion";
 export const CONFETTI_LIMIT = 40;
 
 /** Surprises stay still unless the surface is Lively, and always for people who ask for reduced motion. */
-const isStill = (element: Element) => !element.closest(".motion-lively") || prefersReducedMotion();
+export const isStill = (element: Element) => !element.closest(".motion-lively") || prefersReducedMotion();
 
 /** A puff of paper confetti in the wall's confetti layer. Finished pieces remove themselves. */
 export function burst(root: Element | null, origin: { x: number; y: number }, colors: string[], count: number, spread = 70) {

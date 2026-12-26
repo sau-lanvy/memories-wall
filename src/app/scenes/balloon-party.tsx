@@ -1,6 +1,7 @@
 import type { CSSProperties, MouseEvent, PointerEvent } from "react";
 import { categoryMeta, type Coordinate, type MemorySizePreset } from "@/domain/memory";
-import { surprise } from "@/app/scenes/effects";
+import { playSurprises, surprise } from "@/app/scenes/effects";
+import { placeCard } from "@/app/scenes/place-card";
 import "@/app/scenes/balloon-party.css";
 
 const CORAL = categoryMeta.milestone.color;
@@ -12,22 +13,18 @@ const ROSE = categoryMeta.kindness.color;
 /** Paper colours for every puff and burst in this scene. */
 export const confetti = [CORAL, MUSTARD, SAGE, BLUE, ROSE];
 
-const WIDTHS: Record<MemorySizePreset, string> = {
-  small: "clamp(150px, 20%, 210px)",
-  default: "clamp(170px, 24%, 245px)",
-  large: "clamp(200px, 28%, 285px)",
-};
+/** Every balloon and set piece answers at once, for the Play button. */
+export const play = playSurprises;
 
 /** Keeps a card on the wall with room for its balloon above it. */
-export function cardStyle({ x, y }: Coordinate, size: MemorySizePreset = "default"): CSSProperties {
-  const width = WIDTHS[size];
-  return { width, left: `min(${x}%, 100% - ${width} - 6px)`, top: `min(max(88px, ${y}%), 100% - 200px)` };
+export function cardStyle(coordinates: Coordinate, size?: MemorySizePreset): CSSProperties {
+  return placeCard(coordinates, size, 88);
 }
 
 // A tap on scenery is its own action: it must not open or drag the card underneath.
 const keepFromCard = (event: PointerEvent) => event.stopPropagation();
-const play = (event: MouseEvent<HTMLElement>) => { event.stopPropagation(); surprise(event.currentTarget); };
-const tappable = { "aria-hidden": true, "data-surprise": true, onPointerDown: keepFromCard, onClick: play } as const;
+const tap = (event: MouseEvent<HTMLElement>) => { event.stopPropagation(); surprise(event.currentTarget); };
+const tappable = { "aria-hidden": true, "data-surprise": true, onPointerDown: keepFromCard, onClick: tap } as const;
 
 function BalloonShape({ color }: { color: string }) {
   return <>
@@ -39,7 +36,7 @@ function BalloonShape({ color }: { color: string }) {
 
 /** The balloon a card hangs from. Decorative: keyboard users get the same surprise from Play. */
 export function Fastener({ color }: { color: string }) {
-  return <span {...tappable} data-color={color} className="balloon">
+  return <span {...tappable} data-color={color} className="fastener balloon">
     <svg viewBox="0 0 48 80" width="48" height="80">
       <path className="balloon-string" d="M24 55c-6 8 7 14 0 25" />
       <BalloonShape color={color} />
@@ -65,7 +62,7 @@ export function Backdrop() {
         })}
       </div>
     </div>
-    <span {...tappable} data-color={CORAL} className="set-piece set-piece-bunch">
+    <span {...tappable} data-color={CORAL} className="set-piece set-piece-header set-piece-bunch">
       <svg viewBox="0 0 130 180" width="130" height="180">
         <path className="balloon-string" d="M35 62C38 110 66 130 62 172M92 56C96 108 64 132 62 172M64 100c10 30-8 48-2 72" />
         <g transform="translate(11 8)"><BalloonShape color={MUSTARD} /></g>
@@ -74,7 +71,7 @@ export function Backdrop() {
         <path d="M62 172c-16-12-24 8 0 0 24 8 16-12 0 0Z" fill={ROSE} />
       </svg>
     </span>
-    <span {...tappable} data-color={SAGE} className="set-piece set-piece-gifts">
+    <span {...tappable} data-color={SAGE} className="set-piece set-piece-footer set-piece-gifts">
       <svg viewBox="0 0 150 180" width="150" height="180">
         <path className="balloon-string" d="M108 56c-10 20 10 34-4 62" />
         <g transform="translate(84 2)"><BalloonShape color={SAGE} /></g>
