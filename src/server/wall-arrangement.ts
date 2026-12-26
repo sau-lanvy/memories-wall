@@ -27,9 +27,15 @@ type ArrangementContext = {
   savePresentation(presentation: WallPresentation): Promise<void>;
 };
 
-type UndoSnapshot = { revision: number; memories: Memory[] };
-
 function copy<T>(value: T): T { return structuredClone(value); }
+
+/** Drops the signed image URLs that decoration adds, which the stored schema rejects. */
+function toStored(memory: Memory): Memory {
+  return memorySchema.parse({
+    ...memory,
+    images: memory.images?.map(({ url: _url, thumbnailUrl: _thumbnailUrl, ...image }) => image),
+  });
+}
 
 /** Four columns by four rows. A full grid starts again, nudged inward so a card does not cover an earlier one exactly. */
 export function gridPosition(index: number, top: number, step: number): Coordinate {
@@ -39,7 +45,6 @@ export function gridPosition(index: number, top: number, step: number): Coordina
 
 export class WallArrangement {
   private readonly fallbackPresentations = new Map<string, WallPresentation>();
-  private readonly undoSnapshots = new Map<string, UndoSnapshot>();
 
   constructor(private readonly context: ArrangementContext) {}
 
@@ -78,11 +83,7 @@ export class WallArrangement {
     }
     const visible = await this.context.listVisibleMemories(userId, wallId);
     const selected = input.memoryIds ? visible.filter((memory) => input.memoryIds!.includes(memory.id)) : visible;
-    const selectedForPersistence = selected.map((memory) => memorySchema.parse({
-      ...memory,
-      images: memory.images?.map(({ url: _url, thumbnailUrl: _thumbnailUrl, ...image }) => image),
-    }));
-    this.undoSnapshots.set(key, { revision: previous.revision, memories: copy(selectedForPersistence) });
+    const selectedForPersistence = selected.map(toStored);
     const arranged = selectedForPersistence.map((memory, index) => {
       const hasSlot = index < template.slots.length;
       const slot = template.slots[index % template.slots.length];
@@ -112,7 +113,8 @@ export class WallArrangement {
       templateVersion: template.version,
       decorationLayers: previous.decorationLayers,
       undo: {
-        memories: copy(selectedForPersistence),
+        placements: Object.fromEntries(selectedForPersistence.map((memory) => [memory.id, copy(memory.placements[wallId])])),
+        memories: [],
         backgroundPreset: previous.backgroundPreset,
         templateId: previous.templateId,
         templateVersion: previous.templateVersion,
@@ -135,9 +137,10 @@ export class WallArrangement {
       throw new MemoryValidationError("This wall changed elsewhere. Refresh before undoing.");
     }
     if (current.revision < 1 || !current.undo) throw new MemoryNotFoundError("There is no template application to undo.");
-    const snapshot = this.undoSnapshots.get(key)?.memories ?? current.undo.memories;
-    const visibleIds = new Set((await this.context.listVisibleMemories(userId, wallId)).map((memory) => memory.id));
-    const memoriesToRestore = snapshot.filter((memory) => visibleIds.has(memory.id));
+    const { placements } = current.undo;
+    const memoriesToRestore = (await this.context.listVisibleMemories(userId, wallId))
+      .filter((memory) => placements[memory.id])
+      .map((memory) => toStored({ ...memory, placements: { ...memory.placements, [wallId]: placements[memory.id] } }));
     for (const memory of memoriesToRestore) await this.context.saveMemory(memory);
     const restored: WallPresentation = {
       userId,
@@ -150,7 +153,6 @@ export class WallArrangement {
     };
     this.fallbackPresentations.set(key, copy(restored));
     await this.context.savePresentation(restored);
-    this.undoSnapshots.delete(key);
     return {
       memories: await Promise.all(memoriesToRestore.map((memory) => this.context.decorateMemory(memory))),
       revision: restored.revision,
@@ -169,6 +171,5 @@ export class WallArrangement {
       this.fallbackPresentations.set(key, copy(retained));
       await this.context.savePresentation(retained);
     }
-    this.undoSnapshots.delete(key);
   }
 }

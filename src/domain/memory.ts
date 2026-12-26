@@ -133,12 +133,26 @@ export const decorationLayersSchema = z.preprocess(
   z.array(decorationLayerSchema).max(MAX_ACTIVE_DECORATION_LAYERS).transform((layers) => [...new Set(layers)]),
 );
 
-export const wallPresentationSchema = z.object({
+const templateUndoSchema = z.object({
+  placements: z.record(z.string().min(1), wallPlacementSchema),
+  // Always empty. Releases before `placements` require it, so a rollback can still load the wall.
+  memories: z.tuple([]).default([]),
+  backgroundPreset: wallBackgroundPresetSchema, templateId: z.string().min(1).optional(), templateVersion: z.number().int().positive().optional(),
+});
+const wallPresentationRecordSchema = z.object({
   wallId: z.string().min(1), userId: z.string().min(1), revision: z.number().int().nonnegative(),
   backgroundPreset: wallBackgroundPresetSchema, templateId: z.string().min(1).optional(), templateVersion: z.number().int().positive().optional(),
   decorationLayers: decorationLayersSchema.default([]),
-  undo: z.object({ memories: z.array(memorySchema).transform((value) => value as Memory[]), backgroundPreset: wallBackgroundPresetSchema, templateId: z.string().min(1).optional(), templateVersion: z.number().int().positive().optional() }).optional(),
+  undo: templateUndoSchema.optional(),
 }).strict();
+// Older rows saved whole memories in the undo snapshot. Keep only their placements.
+export const wallPresentationSchema = z.preprocess((value) => {
+  const record = value as { wallId?: string; undo?: { memories?: { id: string; placements?: Record<string, unknown> }[]; placements?: unknown } } | undefined;
+  if (!record?.undo || record.undo.placements || !Array.isArray(record.undo.memories)) return value;
+  const { memories, ...undo } = record.undo;
+  const placements = Object.fromEntries(memories.map((memory) => [memory.id, memory.placements?.[record.wallId ?? ""]]).filter(([, placement]) => placement));
+  return { ...record, undo: { ...undo, placements } };
+}, wallPresentationRecordSchema);
 export type WallPresentation = z.infer<typeof wallPresentationSchema>;
 
 export const wallDataSchema = z.object({ memories: z.array(memorySchema), snapToGrid: z.boolean(), backgroundPreset: wallBackgroundPresetSchema.default("neutral-texture"), templateId: z.string().min(1).optional(), templateVersion: z.number().int().positive().optional(), templateRevision: z.number().int().nonnegative().default(0), canUndoTemplate: z.boolean().default(false), decorationLayers: decorationLayersSchema.default([]) }).strict();

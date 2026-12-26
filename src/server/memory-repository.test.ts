@@ -83,6 +83,40 @@ describe("MemoryRepository", () => {
     }
   });
 
+  it("undoes only the arrangement, keeping edits made since applying", async () => {
+    const repo = await repository();
+    const item = await repo.createMemory({ title: "Before", reflection: "Old words", category: "growth", visibility: "public-discovery", wallId: "personal" }, userA);
+    const applied = await repo.applyWallTemplate({ templateId: "desk-grid" }, userA);
+    await repo.updateMemory(item.id, { title: "After", visibility: "private" }, userA);
+    const undone = await repo.undoTemplateApplication("personal", userA, applied.revision);
+    expect(undone.memories[0]).toMatchObject({ title: "After", visibility: "private", placements: item.placements });
+    expect(await repo.getMemory(item.id, userA)).toMatchObject({ title: "After", visibility: "private", placements: item.placements });
+  });
+
+  it("keeps the undo snapshot small enough to store when reflections are long", async () => {
+    const store = new InMemoryMemoryStore();
+    const repo = new MemoryRepository(store);
+    for (let index = 0; index < 60; index += 1) {
+      await repo.createMemory({ title: "Long", reflection: "x".repeat(5000), category: "growth", visibility: "private", wallId: "personal" }, userA);
+    }
+    await repo.applyWallTemplate({ templateId: "desk-grid" }, userA);
+    // One Azure Table string property holds about 32,000 characters.
+    expect(JSON.stringify(await store.getWallPresentation(userA, "personal")).length).toBeLessThan(32_000);
+  });
+
+  it("can undo from a snapshot saved with whole memories", async () => {
+    const store = new InMemoryMemoryStore();
+    const repo = new MemoryRepository(store);
+    const item = await memory(repo, "Old snapshot");
+    await repo.applyWallTemplate({ templateId: "desk-grid" }, userA);
+    await store.setWallPresentation(wallPresentationSchema.parse({
+      wallId: "personal", userId: userA, revision: 1, backgroundPreset: "linen",
+      undo: { memories: [item], backgroundPreset: "neutral-texture" },
+    }));
+    await repo.undoTemplateApplication("personal", userA, 1);
+    expect((await repo.getMemory(item.id, userA)).placements).toEqual(item.placements);
+  });
+
   it("lists by owner, category, and created date", async () => {
     const repo = await repository(); await memory(repo, "First");
     const other = await repo.createMemory({ title: "Other", reflection: "Not mine", category: "growth", visibility: "private", wallId: "personal" }, userB);
