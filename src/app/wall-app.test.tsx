@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { WallData } from "@/server/actions";
 import { WallApp } from "@/app/wall-app";
+import { updatePlacementAction } from "@/server/actions";
 
 vi.mock("@/server/actions", () => ({
   createMemoryAction: vi.fn(), updateMemoryAction: vi.fn(), deleteMemoryAction: vi.fn(), updatePlacementAction: vi.fn(() => Promise.resolve({ ok: true, data: base })),
@@ -59,7 +60,7 @@ describe("wall public behavior", () => { beforeEach(() => window.localStorage.cl
   it("keeps search results visible after switching to the all-memories surface", async () => {
     const user = (await import("@testing-library/user-event")).default.setup();
     render(<WallApp initialData={base} />);
-    await user.type(screen.getByRole("textbox", { name: "Search memories, people, or tags" }), "beginning");
+    await user.type(screen.getByRole("textbox", { name: "Search memories" }), "beginning");
     expect(await screen.findByRole("button", { name: "A good beginning, Gratitude memory" })).toBeInTheDocument();
   });
   it("filters the wall cards by category", async () => {
@@ -120,5 +121,74 @@ describe("wall public behavior", () => { beforeEach(() => window.localStorage.cl
       fireEvent.pointerMove(canvas, { clientX: 200, clientY: 200, pointerId: 1 });
       fireEvent.pointerUp(canvas, { pointerId: 1 });
     }).not.toThrow();
+  });
+  describe("review wave 1", () => {
+    const other = { ...base.memories[0], id: "two", authorId: "user-b-1234", title: "Shared by someone", visibility: "public-discovery" as const };
+    it("shows another person's public memory in All Memories", async () => {
+      const user = (await import("@testing-library/user-event")).default.setup();
+      const { getAllMemoriesAction } = await import("@/server/actions");
+      vi.mocked(getAllMemoriesAction).mockResolvedValueOnce({ ok: true, data: [other] });
+      render(<WallApp initialData={{ ...base, userId: "user-a" }} />);
+      await user.click(screen.getByRole("button", { name: /All Memories/ }));
+      expect(await screen.findByRole("button", { name: /Shared by someone/ })).toBeInTheDocument();
+    });
+    it("never shows internal ids as authors", () => {
+      render(<WallApp initialData={{ ...base, userId: "user-a", memories: [{ ...base.memories[0], authorId: "user-a" }, other] }} />);
+      expect(screen.queryByText(/user-b-1234/)).not.toBeInTheDocument();
+      expect(screen.getByText("You")).toBeInTheDocument();
+      expect(screen.getByText("Shared by a member")).toBeInTheDocument();
+    });
+    it("lets a signed-in user delete their own comment", async () => {
+      const { listCommentsAction } = await import("@/server/actions");
+      vi.mocked(listCommentsAction).mockResolvedValue({ ok: true, data: [{ id: "c1", memoryId: "one", authorId: "user-a", body: "mine", createdAt: "2026-01-01T00:00:00.000Z" }] } as never);
+      render(<WallApp initialData={{ ...base, userId: "user-a", memories: [{ ...base.memories[0], authorId: "user-b" }] }} />);
+      fireEvent.click(screen.getByRole("button", { name: "A good beginning, Gratitude memory" }));
+      expect(await screen.findByRole("button", { name: "Delete" })).toBeInTheDocument();
+    });
+    function setupDrag() {
+      if (typeof window.PointerEvent === "undefined") vi.stubGlobal("PointerEvent", class extends MouseEvent { pointerId: number; constructor(type: string, init: PointerEventInit = {}) { super(type, init); this.pointerId = init.pointerId ?? 0; } });
+      render(<WallApp initialData={{ ...base, userId: "demo-user" }} />);
+      const canvas = screen.getByRole("region", { name: "Memory wall" });
+      vi.spyOn(canvas, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, width: 1000, height: 1000, right: 1000, bottom: 1000, x: 0, y: 0, toJSON: () => ({}) });
+      vi.mocked(updatePlacementAction).mockClear();
+      return { canvas, card: screen.getByRole("button", { name: "A good beginning, Gratitude memory" }) };
+    }
+    it("does not save a placement when a card is only clicked", () => {
+      const { canvas, card } = setupDrag();
+      fireEvent.pointerDown(card, { button: 0, clientX: 100, clientY: 100, pointerId: 1 });
+      fireEvent.pointerMove(canvas, { clientX: 102, clientY: 101, pointerId: 1 });
+      fireEvent.pointerUp(canvas, { pointerId: 1 });
+      expect(updatePlacementAction).not.toHaveBeenCalled();
+    });
+    it("saves a placement after a real drag", () => {
+      const { canvas, card } = setupDrag();
+      fireEvent.pointerDown(card, { button: 0, clientX: 100, clientY: 100, pointerId: 1 });
+      fireEvent.pointerMove(canvas, { clientX: 300, clientY: 300, pointerId: 1 });
+      fireEvent.pointerUp(canvas, { pointerId: 1 });
+      expect(updatePlacementAction).toHaveBeenCalledTimes(1);
+    });
+    it("keeps the card where it was when the drag is cancelled", () => {
+      const { canvas, card } = setupDrag();
+      fireEvent.pointerDown(card, { button: 0, clientX: 100, clientY: 100, pointerId: 1 });
+      fireEvent.pointerMove(canvas, { clientX: 300, clientY: 300, pointerId: 1 });
+      fireEvent.pointerCancel(canvas, { pointerId: 1 });
+      expect(updatePlacementAction).not.toHaveBeenCalled();
+      expect(card.dataset.x).toBe("10");
+    });
+    it("restores saved effects and the comment notification preference", async () => {
+      const user = (await import("@testing-library/user-event")).default.setup();
+      render(<WallApp initialData={{ ...base, userId: "demo-user", decorationLayers: ["photo-collage"], activityEnabled: false }} />);
+      expect(screen.getByRole("checkbox", { name: "Notify me about comments" })).not.toBeChecked();
+      await user.click(screen.getByRole("button", { name: "Open wall settings" }));
+      expect(screen.getByRole("checkbox", { name: "Photo Collage" })).toBeChecked();
+    });
+    it("announces the new card size and drops demo wording", async () => {
+      const user = (await import("@testing-library/user-event")).default.setup();
+      const { container } = render(<WallApp initialData={{ ...base, userId: "demo-user" }} />);
+      expect(container.textContent).not.toMatch(/demo/i);
+      await user.click(screen.getByRole("button", { name: "A good beginning, Gratitude memory" }));
+      await user.selectOptions(await screen.findByRole("combobox", { name: "Card size" }), "large");
+      expect((await screen.findAllByText("Card size changed to Large.")).length).toBeGreaterThan(0);
+    });
   });
 });
