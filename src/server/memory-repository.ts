@@ -107,8 +107,10 @@ export class InMemoryMemoryStore implements MemoryStore {
 }
 
 export function defaultCoordinates(index: number): { freeform: Coordinate; snapped: Coordinate; rotation: number; sizePreset?: MemorySizePreset } {
-  const column = index % 4; const row = Math.floor(index / 4);
-  return { freeform: { x: 7 + ((index * 19) % 77), y: 8 + ((index * 29) % 70) }, snapped: { x: 8 + column * 24, y: 8 + row * 24 }, rotation: (index % 3 - 1) * 1.2, sizePreset: "default" as const };
+  const column = index % 4; const row = Math.floor(index / 4) % 4;
+  // Past 16 cards the grid starts again, nudged inward so a wrapped card peeks out instead of covering an earlier one.
+  const nudge = (Math.floor(index / 16) % 4) * 2;
+  return { freeform: { x: 7 + ((index * 19) % 77), y: 8 + ((index * 29) % 70) }, snapped: { x: 8 + column * 24 - nudge, y: 8 + row * 24 - nudge }, rotation: (index % 3 - 1) * 1.2, sizePreset: "default" as const };
 }
 
 export class MemoryRepository {
@@ -148,6 +150,10 @@ export class MemoryRepository {
     return this.media.decorate(memory);
   }
 
+  private async countWallMemories(userId: string, wallId: string): Promise<number> {
+    return (await this.store.list()).filter((memory) => memory.authorId === userId && memory.placements[wallId]).length;
+  }
+
   private async getOwnedMemory(memoryId: string, userId: string): Promise<Memory> {
     return assertOwner(await this.store.get(memoryId), userId);
   }
@@ -165,12 +171,12 @@ export class MemoryRepository {
     if (!parsed.success) throw new MemoryValidationError(parsed.error.issues[0]?.message ?? "Invalid memory");
     const data = parsed.data; const wallId = data.wallId || DEFAULT_WALL_ID;
     await this.assertCanShare(data.visibility, data.communityIds, userId);
-    const existing = await this.store.list();
+    const wallSize = await this.countWallMemories(userId, wallId);
     const now = new Date().toISOString();
     const memory = memorySchema.parse({
       id: randomUUID(), authorId: userId, title: data.title, reflection: data.reflection, category: data.category,
       visibility: data.visibility, communityIds: data.visibility === "selected-community" ? data.communityIds : [],
-      createdAt: now, updatedAt: now, images: [], placements: { [wallId]: defaultCoordinates(existing.length) },
+      createdAt: now, updatedAt: now, images: [], placements: { [wallId]: defaultCoordinates(wallSize) },
     });
     await this.store.upsert(memory);
     return this.decorateMemory(memory);
@@ -432,7 +438,7 @@ export class MemoryRepository {
     const userId = requireUser(actorUserId); const parsed = placementUpdateSchema.safeParse(input);
     if (!parsed.success) throw new MemoryValidationError(parsed.error.issues[0]?.message ?? "Invalid placement");
     const data = parsed.data; const current = assertOwner(await this.store.get(data.memoryId), userId); const wallId = data.wallId || DEFAULT_WALL_ID;
-    const existing = current.placements[wallId] ?? defaultCoordinates((await this.store.list()).length);
+    const existing = current.placements[wallId] ?? defaultCoordinates(await this.countWallMemories(userId, wallId));
     const normalizedExisting = { ...existing, sizePreset: existing.sizePreset ?? "default" as const };
     const currentSnap = await this.store.getPreference(userId, wallId);
     const nextSnap = data.snapToGrid ?? currentSnap;
