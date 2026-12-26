@@ -8,7 +8,7 @@ import { memoryRepository, type MemoryRepository, MemoryPermissionError, MemoryN
 import { createCommentSchema, createReactionSchema, createReportSchema, memoryCategorySchema, memoryImageSchema, reportReasonSchema, type ActivityNotification, type CommunityMembership, type Memory, type WallTemplate, type MemoryComment, type MemoryReaction, type MemoryReport, type PlacementUpdateInput, type UpdateMemoryInput, type MemoryCategory, type WallBackgroundPreset, type DecorationLayer } from "@/domain/memory";
 
 export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string; code: "INVALID" | "NOT_FOUND" | "FORBIDDEN" | "UNKNOWN" };
-export type WallData = { memories: Memory[]; snapToGrid: boolean; userId?: string; backgroundPreset?: WallBackgroundPreset; templateId?: string; templateVersion?: number; templateRevision?: number; canUndoTemplate?: boolean; decorationLayers?: DecorationLayer[] };
+export type WallData = { memories: Memory[]; snapToGrid: boolean; userId?: string; backgroundPreset?: WallBackgroundPreset; templateId?: string; templateVersion?: number; templateRevision?: number; canUndoTemplate?: boolean; decorationLayers?: DecorationLayer[]; activityEnabled?: boolean };
 export type TemplateApplicationData = { memories: Memory[]; revision: number; template: WallTemplate; backgroundPreset: WallBackgroundPreset };
 export type CommunityData = { memories: Memory[]; communities: CommunityMembership[] };
 export type ReactionState = { memoryId: string; reacted: boolean };

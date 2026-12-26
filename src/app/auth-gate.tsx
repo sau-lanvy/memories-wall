@@ -25,12 +25,12 @@ export function AuthGate() {
         <label className="block text-sm font-medium">Email address<input required type="email" value={email} onChange={(event) => setEmail(event.target.value)} disabled={requested || busy} className="mt-2 w-full rounded-xl border border-[#d8d2c7] bg-white px-4 py-3" /></label>
         {requested && <label className="block text-sm font-medium">Verification code<input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} disabled={busy} className="mt-2 w-full rounded-xl border border-[#d8d2c7] bg-white px-4 py-3 tracking-[.4em]" /></label>}
         {error && <p role="alert" className="text-sm text-[#9c4f4f]">{error}</p>}
-        <button disabled={busy} className="w-full rounded-full bg-[#262421] px-5 py-3 font-medium text-[#f4f1ea]">{busy ? "Please wait…" : requested ? "Enter verification code" : "Continue with email"}</button>
+        <button disabled={busy} className="w-full rounded-full bg-[#262421] px-5 py-3 font-medium text-[#f4f1ea]">{busy ? "Please wait…" : requested ? "Verify and continue" : "Continue with email"}</button>
       </form>
       <div className="mt-8 border-t border-[#e5e1d8] pt-6">
         <p className="font-archive text-[10px] font-bold uppercase tracking-[.18em] text-[#a49e92]">A quiet preview</p>
         <p className="mt-2 font-serif-custom text-xl italic">“The light was soft, and I noticed it.”</p>
-        <p className="mt-1 text-xs text-[#7a7469]">The public showcase is synthetic and read-only. Your personal Wall remains private.</p>
+        <p className="mt-1 text-xs text-[#7a7469]">Your personal Wall remains private.</p>
       </div>
       {requested && <button type="button" onClick={() => { setRequested(false); setCode(""); setError(""); }} className="mt-4 text-sm text-[#c16e54] underline">Use a different email</button>}
     </section>

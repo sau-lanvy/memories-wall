@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { type Coordinate, type Memory, type MemoryCategory, type MemorySizePreset, type WallTemplate } from "@/domain/memory";
 import { removeMemoryImageAction, createCommentAction, createMemoryAction, createReactionAction, createReportAction, deleteCommentAction, deleteMemoryAction, getActivityAction, getAllMemoriesAction, getCommunityDataAction, getPublicDiscoveryAction, getReactionAction, getRecentlyAddedAction, listCommentsAction, moderateCommentAction, removeReactionAction, searchMemoriesAction, searchPublicMemoriesAction, setActivityPreferenceAction, setDecorationLayersAction, updateMemoryAction, updatePlacementAction, listWallTemplatesAction, applyWallTemplateAction, undoTemplateApplicationAction, type ActionResult, type WallData } from "@/server/actions";
+import { matchesOwnership } from "@/app/wall-filters";
 import { MAX_ACTIVE_DECORATION_LAYERS, type ActivityNotification, type CommunityMembership, type DecorationLayer, type MemoryComment, type Visibility } from "@/domain/memory";
 
 const STORAGE_KEY = "memories-wall:demo-user:personal";
@@ -8,12 +9,14 @@ const initialForm = { title: "", reflection: "", category: "gratitude" as Memory
 export type FormValues = typeof initialForm;
 export type View = "wall" | "mine" | "all" | "community" | "recent" | "discovery";
 export type PositionDraft = { id: string; coordinates: Coordinate };
-type DragState = { id: string; offsetX: number; offsetY: number; coordinates: Coordinate; originalCoordinates: Coordinate };
+type DragState = { startX: number; startY: number; moved: boolean; id: string; offsetX: number; offsetY: number; coordinates: Coordinate; originalCoordinates: Coordinate };
 
 export function activeCoordinates(memory: Memory, snapToGrid: boolean): Coordinate { return memory.placements.personal?.[snapToGrid ? "snapped" : "freeform"] ?? { x: 8, y: 8 }; }
 function updateMemoryPosition(memories: Memory[], id: string, coordinates: Coordinate, snapToGrid: boolean): Memory[] {
   return memories.map((memory) => memory.id === id ? { ...memory, placements: { ...memory.placements, personal: { ...(memory.placements.personal ?? { freeform: coordinates, snapped: coordinates }), [snapToGrid ? "snapped" : "freeform"]: coordinates } } } : memory);
 }
+const SIZE_LABELS: Record<MemorySizePreset, string> = { small: "Small", default: "Default", large: "Large" };
+const DRAG_THRESHOLD_PX = 6;
 function clamp(value: number) { return Math.max(2, Math.min(88, value)); }
 function snapCoordinate(coordinate: Coordinate): Coordinate { return { x: Math.round(coordinate.x / 8) * 8, y: Math.round(coordinate.y / 8) * 8 }; }
 function commentsActionAvailable() { try { return typeof listCommentsAction === "function"; } catch { return false; } }
@@ -54,7 +57,7 @@ export function useWallInteraction({ initialData }: { initialData: WallData }) {
   const [reacted, setReacted] = useState(false);
   const [reactionBusy, setReactionBusy] = useState(false);
   const [reportReason, setReportReason] = useState<"harmful" | "harassment" | "privacy" | "spam" | "other">("other");
-  const [activityEnabled, setActivityEnabled] = useState(true);
+  const [activityEnabled, setActivityEnabled] = useState(initialData.activityEnabled ?? true);
   const [dragId, setDragId] = useState<string | null>(null);
   const [templates, setTemplates] = useState<WallTemplate[]>([]);
   const [templateId, setTemplateId] = useState("");
@@ -87,7 +90,7 @@ export function useWallInteraction({ initialData }: { initialData: WallData }) {
 
   const displayedMemories = surfaceMemories ?? data.memories;
   const selected = displayedMemories.find((memory) => memory.id === selectedId) ?? null;
-  const visibleMemories = useMemo(() => displayedMemories.filter((memory) => (category === "all" || memory.category === category) && (ownershipFilter === "all" || ownershipFilter === "mine" ? memory.authorId === ownerId : memory.authorId !== ownerId) && (visibilityFilter === "all" || memory.visibility === visibilityFilter) && (!fromDate || memory.createdAt.slice(0, 10) >= fromDate) && (!toDate || memory.createdAt.slice(0, 10) <= toDate)), [displayedMemories, category, ownershipFilter, visibilityFilter, fromDate, toDate, ownerId]);
+  const visibleMemories = useMemo(() => displayedMemories.filter((memory) => (category === "all" || memory.category === category) && matchesOwnership(memory.authorId, ownerId, ownershipFilter) && (visibilityFilter === "all" || memory.visibility === visibilityFilter) && (!fromDate || memory.createdAt.slice(0, 10) >= fromDate) && (!toDate || memory.createdAt.slice(0, 10) <= toDate)), [displayedMemories, category, ownershipFilter, visibilityFilter, fromDate, toDate, ownerId]);
   const isEmpty = visibleMemories.length === 0;
   const isOwnedView = view === "wall" || view === "mine";
   const selectedIsOwned = selected?.authorId === ownerId;
@@ -295,7 +298,7 @@ export function useWallInteraction({ initialData }: { initialData: WallData }) {
     setData((current) => ({ ...current, memories: current.memories.map((memory) => memory.id === selected.id ? { ...memory, placements: { ...memory.placements, personal: { ...memory.placements.personal, sizePreset } } } : memory) }));
     setBusy(true);
     void updatePlacementAction({ memoryId: selected.id, sizePreset }).then((result) => {
-      if (result.ok) { setData(result.data); setCanUndoTemplate(Boolean(result.data.canUndoTemplate)); setNotice({ kind: "success", text: `Card size changed to .` }); }
+      if (result.ok) { setData(result.data); setCanUndoTemplate(Boolean(result.data.canUndoTemplate)); setNotice({ kind: "success", text: `Card size changed to ${SIZE_LABELS[sizePreset]}.` }); }
       else { setData((current) => ({ ...current, memories: current.memories.map((memory) => memory.id === selected.id ? { ...memory, placements: { ...memory.placements, personal: { ...memory.placements.personal, sizePreset: previous } } } : memory) })); setNotice({ kind: "error", text: result.error }); }
     }).catch(() => setNotice({ kind: "error", text: "The card size could not be saved. Please try again." })).finally(() => setBusy(false));
   }
@@ -343,15 +346,17 @@ export function useWallInteraction({ initialData }: { initialData: WallData }) {
     }).catch(() => { setNotice({ kind: "error", text: "The grid preference could not be saved. Please try again." }); setBusy(false); });
   }
   function onPointerDown(event: ReactPointerEvent<HTMLElement>, memory: Memory) {
-    if (event.button !== 0 || (typeof window.matchMedia === "function" && window.matchMedia("(max-width: 760px)").matches)) return;
+    if (event.button !== 0 || memory.authorId !== ownerId || (typeof window.matchMedia === "function" && window.matchMedia("(max-width: 760px)").matches)) return;
     const canvas = canvasRef.current; if (!canvas) return;
     const rect = canvas.getBoundingClientRect(); const current = activeCoordinates(memory, data.snapToGrid);
     const x = ((event.clientX - rect.left) / rect.width) * 100; const y = ((event.clientY - rect.top) / rect.height) * 100;
-    dragRef.current = { id: memory.id, offsetX: x - current.x, offsetY: y - current.y, coordinates: current, originalCoordinates: current }; setDragId(memory.id); selectMemory(memory); if (typeof event.currentTarget.setPointerCapture === "function") event.currentTarget.setPointerCapture(event.pointerId);
+    dragRef.current = { startX: event.clientX, startY: event.clientY, moved: false, id: memory.id, offsetX: x - current.x, offsetY: y - current.y, coordinates: current, originalCoordinates: current }; setDragId(memory.id); selectMemory(memory); if (typeof event.currentTarget.setPointerCapture === "function") event.currentTarget.setPointerCapture(event.pointerId);
   }
   function onPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
     const drag = dragRef.current; const canvas = canvasRef.current;
     if (!drag || !canvas) return;
+    if (!drag.moved && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < DRAG_THRESHOLD_PX) return;
+    drag.moved = true;
     const rect = canvas.getBoundingClientRect(); const next = { x: clamp(((event.clientX - rect.left) / rect.width) * 100 - drag.offsetX), y: clamp(((event.clientY - rect.top) / rect.height) * 100 - drag.offsetY) };
     const coordinates = data.snapToGrid ? snapCoordinate(next) : next;
     drag.coordinates = coordinates;
@@ -360,7 +365,12 @@ export function useWallInteraction({ initialData }: { initialData: WallData }) {
   function onPointerUp() {
     if (!dragRef.current) return;
     const drag = dragRef.current; const id = drag.id; dragRef.current = null; setDragId(null);
-    persistPlacement(id, drag.coordinates, drag.originalCoordinates);
+    if (drag.moved) persistPlacement(id, drag.coordinates, drag.originalCoordinates);
+  }
+  function onPointerCancel() {
+    const drag = dragRef.current; if (!drag) return;
+    dragRef.current = null; setDragId(null);
+    if (drag.moved) setData((current) => ({ ...current, memories: updateMemoryPosition(current.memories, drag.id, drag.originalCoordinates, data.snapToGrid) }));
   }
   function startPositionMode() { if (selected) setPositionMode({ id: selected.id, coordinates: activeCoordinates(selected, data.snapToGrid) }); }
   function movePosition(deltaX: number, deltaY: number) { if (positionMode) { const factor = data.snapToGrid ? 4 : 1; setPositionMode({ ...positionMode, coordinates: { x: clamp(positionMode.coordinates.x + deltaX * factor), y: clamp(positionMode.coordinates.y + deltaY * factor) } }); } }
@@ -386,7 +396,7 @@ export function useWallInteraction({ initialData }: { initialData: WallData }) {
   return {
     state: {
       data, setData, hydrated, view, setView, surfaceMemories, setSurfaceMemories, communities, setCommunities,
-      communityId, setCommunityId, search, setSearch, ownershipFilter, setOwnershipFilter, visibilityFilter, setVisibilityFilter,
+      ownerId, communityId, setCommunityId, search, setSearch, ownershipFilter, setOwnershipFilter, visibilityFilter, setVisibilityFilter,
       fromDate, setFromDate, toDate, setToDate, activity, surfaceLoading, setSurfaceLoading, surfaceError, setSurfaceError,
       surfaceErrorCode, setSurfaceErrorCode, surfaceRequestKey, setSurfaceRequestKey, category, setCategory, selectedId, setSelectedId,
       selected, displayedMemories, visibleMemories, isEmpty, isOwnedView, selectedIsOwned, composerOpen, setComposerOpen, form, setForm,
@@ -399,7 +409,7 @@ export function useWallInteraction({ initialData }: { initialData: WallData }) {
     actions: {
       selectMemory, openComposer, closeComposer, onCreate, beginEdit, saveEdit, submitComment, loadMoreComments, addImages,
       removeImage, removeComment, moderateCommentFromWall, reportContent, toggleReaction, toggleActivity, deleteSelected,
-      persistPlacement, changeSize, applyTemplate, undoTemplate, toggleSnap, onPointerDown, onPointerMove, onPointerUp,
+      persistPlacement, changeSize, applyTemplate, undoTemplate, toggleSnap, onPointerDown, onPointerMove, onPointerUp, onPointerCancel,
       startPositionMode, movePosition, confirmPosition, toggleDecorationLayer, searchSurface,
     },
     refs: { canvasRef, composerTitleRef },

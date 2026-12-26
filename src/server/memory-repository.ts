@@ -509,6 +509,10 @@ export class MemoryRepository {
     return copy([...this.fallbackReports.values()]);
   }
 
+  async getActivityPreference(actorUserId: string): Promise<boolean> {
+    return this.activityEnabled(requireUser(actorUserId));
+  }
+
   private async activityEnabled(userId: string): Promise<boolean> {
     if (this.store.getActivityPreference) return this.store.getActivityPreference(userId);
     return this.fallbackActivityPreferences.get(userId) ?? true;
